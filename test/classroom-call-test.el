@@ -393,5 +393,23 @@
       (ignore-errors (delete-file csv))
       (ignore-errors (delete-file state)))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Postponed (挂起) students derived from history
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(ert-deftest classroom-postponed-students-from-history ()
+  ;; 挂起 status must derive from history, not the transient
+  ;; classroom-unanswered-pool (which classroom-load-state clears on resume).
+  (setq classroom-students '((:id "1" :name "A") (:id "2" :name "B") (:id "3" :name "C"))
+        classroom-round 1
+        classroom-history
+        (list (list :id "3" :name "C" :round 1 :grade "回答正确解释有逻辑，或回答错误但解释很有逻辑" :time "3")
+              (list :id "2" :name "B" :round 1 :grade "挂起" :time "2")
+              (list :id "1" :name "A" :round 1 :grade "挂起" :time "1"))
+        classroom-unanswered-pool nil) ; simulate post-merge cleared list
+  (let ((hang (classroom--postponed-students)))
+    (should (= (length hang) 2))
+    (should (equal (mapcar (lambda (s) (plist-get s :id)) hang) '("1" "2")))))
+
 (provide 'classroom-call-test)
 ;;; classroom-call-test.el ends here

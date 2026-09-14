@@ -891,6 +891,25 @@ Returns non-nil when a record was removed."
 ;; Statistics & Chart
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defun classroom--postponed-students ()
+  "Return students whose latest record is 挂起, in roster order.
+Derived from `classroom-history' (the authoritative source) rather than
+`classroom-unanswered-pool', so the list stays correct even after
+`classroom-load-state' merges postponed students back into the draw pool
+and clears the unanswered pool on resume."
+  (let ((latest (make-hash-table :test 'equal)))
+    ;; `classroom-history' is newest-first, so the first entry per student
+    ;; is their latest record.
+    (dolist (h classroom-history)
+      (let ((id (plist-get h :id)))
+        (unless (gethash id latest)
+          (puthash id h latest))))
+    (cl-remove-if-not
+     (lambda (s)
+       (let ((h (gethash (plist-get s :id) latest)))
+         (and h (equal (plist-get h :grade) "挂起"))))
+     classroom-students)))
+
 (defun classroom--generate-chart (class-data output-file)
   "Generate chart using Python script and CLASS-DATA, save to OUTPUT-FILE."
   (let* ((labels (classroom-score-level-labels))
@@ -966,12 +985,13 @@ Returns non-nil when a record was removed."
             (insert (if class-data
                         "** 成绩分布（图表生成失败）\n\n"
                       "** 成绩分布（暂无数据）\n\n")))
-          ;; Current postponed (no-answer) students.
+          ;; Current postponed (挂起) students, derived from history.
           (insert "** 当前无回答（挂起）学生\n\n")
-          (if (null classroom-unanswered-pool)
-              (insert "无\n")
-            (dolist (student classroom-unanswered-pool)
-              (insert "- " (classroom-student-line student) "\n"))))
+          (let ((hang (classroom--postponed-students)))
+            (if (null hang)
+                (insert "无\n")
+              (dolist (student hang)
+                (insert "- " (classroom-student-line student) "\n")))))
         (goto-char (point-min)))
       (pop-to-buffer "*Classroom Statistics*")
       ;; Display inline image after buffer is ready.
